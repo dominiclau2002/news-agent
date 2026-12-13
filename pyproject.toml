@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "newsbot"
+version = "0.1.0"
+description = "Telegram bot that sends each approved user a daily news digest on their chosen topics."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "pydantic>=2.9",
+  "pydantic-settings>=2.6",
+  "httpx>=0.28",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "httpx2>=2.18",  # Starlette's TestClient transport
+  "ruff>=0.8",
+  "pip-audit>=2.7",
+  "pre-commit>=4.0",
+  "pytest-cov>=6.0",
+  "bandit>=1.8",
+]
+vector = [
+    "fastembed==0.9.1",
+    "huggingface-hub==1.33.0",
+    "qdrant-client[fastembed]==1.20.1",
+]
+
+[tool.uv]
+required-version = ">=0.11"
+# `vector` (chromadb) is installed locally, in CI and in the digest job; the bot image skips it.
+default-groups = ["dev", "vector"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/newsbot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --cov=newsbot --cov-report=term-missing"
+
+[tool.coverage.report]
+skip_empty = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]

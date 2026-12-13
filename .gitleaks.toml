@@ -1,0 +1,14 @@
+title = "news-agent gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "telegram-bot-token"
+description = "Telegram bot token"
+regex = '''[0-9]{8,10}:[A-Za-z0-9_-]{35}'''
+keywords = [":AA"]
+
+[allowlist]
+description = "Template files with no values"
+paths = ['''\.env\.example$''']
