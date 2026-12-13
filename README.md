@@ -5,6 +5,164 @@ A Telegram bot that sends each approved user a daily news digest on the topics t
 - Project standards for any coding agent: [`AGENTS.md`](AGENTS.md). Claude Code specifics: [`CLAUDE.md`](CLAUDE.md). Path-scoped rules and the data model: [`.claude/rules/`](.claude/rules/).
 - Implementation specs: [`docs/specs/`](docs/specs/README.md). Status and acceptance criteria: GitHub issues.
 
+## Architecture
+
+The diagrams follow the [C4 model](https://c4model.com/): C1 shows the system and who uses it, C2 the deployable pieces and data stores, C3 the components inside them. Most components are planned; each label names the spec that builds it (`GH-n`, see [`docs/specs/`](docs/specs/README.md)), and "built" marks what exists today.
+
+### C1: System context
+
+Who uses news-agent and which outside systems it depends on.
+
+```mermaid
+flowchart TB
+    reader["<b>Reader</b><br/><i>[Person: approved Telegram user]</i><br/>Picks topics, keywords and sources;<br/>reads the daily digest"]
+    admin["<b>Admin</b><br/><i>[Person: owner]</i><br/>Approves users and feeds;<br/>chooses the LLM, prompt and send time"]
+    system["<b>news-agent</b><br/><i>[Software system]</i><br/>Fetches news, summarises each topic once a day<br/>and sends every user a personalised digest"]
+    telegram["<b>Telegram Bot API</b><br/><i>[External system]</i>"]
+    feeds["<b>News feeds</b><br/><i>[External: RSS/Atom, Google News RSS]</i>"]
+    llm["<b>LLM provider</b><br/><i>[External: Anthropic by default; OpenAI,<br/>Gemini or OpenAI-compatible]</i>"]
+    hf["<b>Hugging Face Hub</b><br/><i>[External: pinned embedding models]</i>"]
+
+    reader -- "Commands and buttons" --> telegram
+    admin -- "Approve / reject" --> telegram
+    telegram -- "Webhook updates<br/>(HTTPS + secret header)" --> system
+    system -- "Replies and the daily digest" --> telegram
+    system -- "Fetches approved feeds" --> feeds
+    system -- "One summary call per topic per day" --> llm
+    system -. "Model files, first run only" .-> hf
+
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef sys fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef ext fill:#999999,stroke:#6b6b6b,color:#fff
+    class reader,admin person
+    class system sys
+    class telegram,feeds,llm,hf ext
+```
+
+### C2: Containers
+
+Two programs share one PostgreSQL database. The bot service only answers people; the digest job does the daily work, including the only LLM call.
+
+```mermaid
+flowchart TB
+    reader["<b>Reader / Admin</b><br/><i>[Person]</i>"]
+    telegram["<b>Telegram Bot API</b><br/><i>[External system]</i>"]
+
+    subgraph newsagent["news-agent"]
+        bot["<b>Bot service</b><br/><i>[Container: Python, FastAPI,<br/>scale-to-zero host]</i><br/>Commands, buttons, approvals,<br/>preferences, /now"]
+        job["<b>Digest job</b><br/><i>[Container: Python,<br/>GitHub Actions cron, once a day]</i><br/>Fetch, summarise, personalise, send"]
+        pg[("<b>PostgreSQL</b><br/><i>[Database: system of record]</i><br/>Users, topics, keywords, sources,<br/>mute/prefer, articles, cached<br/>topic digests, deliveries, feedback")]
+        vec[("<b>Vector store</b><br/><i>[Qdrant embedded, local folder;<br/>pgvector planned]</i><br/>Article vectors for hybrid<br/>search; rebuildable from Postgres")]
+    end
+
+    feeds["<b>News feeds</b><br/><i>[External: RSS/Atom]</i>"]
+    llm["<b>LLM provider</b><br/><i>[External]</i>"]
+    hf["<b>Hugging Face Hub</b><br/><i>[External]</i>"]
+
+    reader -- "Commands, buttons" --> telegram
+    telegram -- "Webhook (HTTPS + secret)" --> bot
+    bot -- "Replies, approval requests, /now digest" --> telegram
+    bot -- "Reads/writes users, preferences,<br/>sources; reads cached digests" --> pg
+    job -- "Stores articles, cached digests,<br/>deliveries; reads preferences" --> pg
+    job -- "Indexes and searches articles" --> vec
+    job -- "Fetches approved feeds" --> feeds
+    job -- "One call per topic per day" --> llm
+    job -. "Pinned models, first run" .-> hf
+    job -- "Sends each user's digest" --> telegram
+
+    classDef person fill:#08427b,stroke:#052e56,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef store fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef ext fill:#999999,stroke:#6b6b6b,color:#fff
+    class reader person
+    class bot,job container
+    class pg,vec store
+    class telegram,feeds,llm,hf ext
+```
+
+### C3: Components
+
+Where the logic sits. Orange is the AI call; green is where each user's choices are applied.
+
+```mermaid
+flowchart TB
+    telegram["<b>Telegram Bot API</b><br/><i>[External]</i>"]
+
+    subgraph botsvc["Bot service: src/newsbot/bot/ + services"]
+        webhook["<b>Webhook endpoint</b><br/><i>bot/app.py</i><br/>Secret check first, drop repeated<br/>update_id, always 200 (built + GH-4)"]
+        handlers["<b>Command and button handlers</b><br/><i>bot/</i><br/>/start /topics /addtopic /suggest<br/>/sources /pending /now (GH-4 to GH-7)"]
+        services["<b>Services</b><br/>users and approvals, topics and keywords,<br/>source moderation + SSRF guard, mute/prefer,<br/>feedback; re-check role and status on every press"]
+    end
+
+    subgraph digest["Digest job: python -m newsbot.jobs.digest"]
+        fetcher["<b>Fetcher</b><br/><i>core/sources.py, core/filter.py</i><br/>Approved feeds only, normalise URLs,<br/>dedupe by url_hash, last 26 h (GH-1)"]
+        vector["<b>Hybrid search</b><br/><i>db/vector/</i><br/>Dense + BM25 + rerank, local pinned<br/>FastEmbed models (built, GH-8)"]
+        summarizer["<b>Summariser: the only AI call</b><br/><i>core/summarize/</i><br/>Versioned prompt, provider adapter,<br/>schema validation, drop unknown URLs,<br/>headline fallback (GH-2)"]
+        assembler["<b>Personaliser</b><br/><i>per user, no LLM</i><br/>Chosen topics, include/exclude keywords,<br/>drop muted sources, preferred first,<br/>feedback ranking (GH-5 to GH-7)"]
+        formatter["<b>Formatter</b><br/><i>core/format.py</i><br/>Escaped HTML, split under 4,096<br/>characters (GH-3)"]
+        sender["<b>Sender</b><br/><i>core/telegram.py</i><br/>retry_after, one delivery per<br/>user per day (GH-3, GH-6)"]
+    end
+
+    db["<b>Data access</b><br/><i>db/</i><br/>Parameterised SQL"]
+    pg[("<b>PostgreSQL</b>")]
+    qd[("<b>Qdrant (embedded)</b>")]
+    feeds["<b>News feeds</b><br/><i>[External]</i>"]
+    llm["<b>LLM provider</b><br/><i>[External]</i>"]
+
+    telegram -- "Updates" --> webhook
+    webhook --> handlers --> services
+    services --> db
+    services -- "Replies, /now digest" --> telegram
+
+    fetcher -- "Fetch" --> feeds
+    fetcher -- "New articles" --> db
+    fetcher -. "Index articles" .-> vector
+    vector --> qd
+    db -- "Today's articles per topic" --> summarizer
+    summarizer -- "One call per topic per day" --> llm
+    summarizer -- "Cache in topic_digests" --> db
+    db -- "Cached digests + each user's preferences" --> assembler
+    assembler --> formatter --> sender
+    sender -- "sendMessage" --> telegram
+    sender -- "Record delivery" --> db
+    db --> pg
+
+    classDef comp fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef ai fill:#f5a623,stroke:#b87a17,color:#000
+    classDef custom fill:#7ed321,stroke:#5a9a17,color:#000
+    classDef store fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef ext fill:#999999,stroke:#6b6b6b,color:#fff
+    class webhook,handlers,fetcher,formatter,sender,db,vector comp
+    class summarizer ai
+    class services,assembler custom
+    class pg,qd store
+    class telegram,feeds,llm ext
+```
+
+### Where things happen
+
+| Concern | Where | Notes |
+| :---- | :---- | :---- |
+| Data storage | PostgreSQL (all records); Qdrant embedded (article vectors, digest job only) | Postgres is the system of record. The vector store can be rebuilt from it; pgvector is the planned production store. |
+| Business logic | Services (bot) and `core/` (digest job) | Route handlers stay thin. `core/` is pure logic apart from the provider adapters. |
+| AI invocation | Summariser in the digest job (`core/summarize/`) | One call per topic per day, cached in `topic_digests` and shared by every user who follows that topic. Embedding models run locally and are not LLM calls. |
+| End-user usage | Telegram commands and buttons, handled by the bot service | `/start` to register, then topic, keyword and source choices; the digest arrives once a day, or on demand with `/now`. |
+
+### What can be customised
+
+The AI summary of a topic is the same for everyone who follows it, so cost does not grow with users. Personalisation happens after summarising, in code, with no further LLM calls.
+
+| What | Who | How | Stored in | Applied by |
+| :---- | :---- | :---- | :---- | :---- |
+| Topics followed | Reader | `/topics`, `/addtopic` | `topics`, `user_topics` | Personaliser picks those topics' cached digests |
+| Include / exclude keywords | Reader | Per topic; the command is not specified yet | `user_topics.include_kw`, `exclude_kw` | Personaliser keeps or drops summary items |
+| Muted / preferred sources | Reader | `/sources` | `user_sources` | Personaliser drops muted links, lists preferred first |
+| New feeds | Reader suggests, admin approves | `/suggest`, `/pending` | `sources.status` | Fetcher reads approved feeds only |
+| Feedback | Reader | 👍/👎 buttons | `feedback` | Optional ranking within a topic (GH-7) |
+| AI provider and model | Owner | `LLM_PROVIDER`, `LLM_MODEL` | Environment | Summariser adapter |
+| AI prompt and output shape | Owner | `core/summarize/prompts/topic_digest_vN.md`, `PROMPT_VERSION`, the `TopicDigest` schema | Repository | Summariser; output is validated and turned into escaped HTML by the formatter |
+| Send time | Owner | Cron in `.github/workflows/digest.yml` | Repository | One daily run for every user |
+
 ## Local setup
 
 Dependencies are managed with [uv](https://docs.astral.sh/uv/) only; never `pip install`. `uv.lock` pins every version and is committed with any dependency change.
