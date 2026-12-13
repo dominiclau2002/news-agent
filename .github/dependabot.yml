@@ -4,6 +4,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # fastembed 0.9.x requires huggingface-hub <2.0, so a 2.x bump cannot resolve.
+      # Remove this once a fastembed release accepts huggingface-hub 2.x.
+      - dependency-name: huggingface-hub
+        update-types: ["version-update:semver-major"]
     groups:
       python:
         patterns: ["*"]
