@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field, model_validator
 
 type MetadataValue = str | int | float | bool
 
-# COMPLIANCE.md RET-4: the store keeps a headline at most, never an article excerpt. Excerpts are
-# capped at 1,000 characters (ING-1), so this cap also stops an excerpt being stored by mistake.
+# The store keeps a headline at most. Postgres `items` is the system of record for the excerpt
+# (capped at 500 characters, COMPLIANCE.md ART-3), so the store never needs a longer text.
 MAX_STORED_TEXT_CHARS = 300
 
 
@@ -32,8 +32,8 @@ class SparseVector(BaseModel):
 class VectorRecord(BaseModel):
     """One stored item, keyed by an ID that already exists elsewhere (e.g. articles.url_hash).
 
-    `text` is the headline only (COMPLIANCE.md RET-4). Metadata holds non-personal values such as
-    publisher, topic and date, never names or quotes from articles (ING-6)."""
+    `text` is the headline only. Metadata holds values such as source, topic and date, never
+    names or quotes extracted from articles (COMPLIANCE.md ART-6)."""
 
     key: str = Field(min_length=1)
     dense: list[float] = Field(min_length=1)

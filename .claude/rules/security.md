@@ -21,17 +21,13 @@
 
 ## Access control
 
-- Store the minimum user data (USR-1). No usernames, real names, NRIC
-  numbers or birthdates. If passwords are ever added: Argon2id (or bcrypt),
-  HTTPS only, and never an NRIC, real name or birthdate as a login ID or
-  default password (USR-3).
-- Roles: `admin` and `user`. Status: `pending`, `active`, `blocked`.
-- Only `active` users receive digests or change preferences. Only admins
-  approve users and sources, and only admins see `/pending`.
-- Enforce in the service layer, not in the keyboard: every command and
-  every button press re-reads the presser's role and status.
-- `ADMIN_TELEGRAM_IDS` seeds admins; it is not re-checked as a bypass on
-  each request.
+- One reader (SCOPE-1). Only `OWNER_TELEGRAM_ID` is served. The check runs
+  right after the webhook secret check, on every message and every button
+  press. Other senders get no reply and leave no stored record.
+- Store the minimum owner data (OWN-1). No usernames, real names, NRIC
+  numbers or birthdates.
+- Any web view needs a login that only the owner can pass (SCOPE-3). If a
+  password is ever used: Argon2id (or bcrypt), HTTPS only.
 
 ## Webhook
 
@@ -55,28 +51,29 @@
 
 `COMPLIANCE.md` is binding. The rules below are the security side of it.
 
-## Scraping and access boundaries
+## Fetching boundaries
 
-- The fetcher requests approved feed URLs only. Never an article page,
-  publisher homepage or Google News article link (SRC-2, GN-2).
+- The fetcher requests approved publisher feed URLs only. Never an article
+  page, a publisher homepage or an aggregator such as Google News (SRC-2,
+  AGG-1).
 - Never get around a refusal, `robots.txt`, login, paywall or challenge.
   No User-Agent changes, proxies, IP rotation or cookie replay (SRC-3,
   Computer Misuse Act).
-- Postgres and the vector store are private, behind the service and job
-  only (RET-3).
+- Postgres and the vector store are private, reachable only from the bot
+  service and the digest job (SEC-2).
 
 ## LLM data boundary
 
-- Only article titles, capped excerpts and URLs from approved sources, and
-  topic names, are sent to the LLM provider. Never user IDs, usernames,
-  chat IDs or preferences.
-- A provider is used only if it does not train on API data (PRV-1), and
-  provider-side prompt logging and stored completions stay off (PRV-2).
-  Short provider retention for abuse checks is accepted (PRV-2a).
+- The LLM provider receives only the owner's free text, the current
+  profile, and the lists of source IDs with names and of topics. Never feed
+  content and never Telegram IDs (AI-2, AI-4).
+- A provider is used only if it does not train on API data, with
+  provider-side prompt logging and stored completions off. Short provider
+  retention for abuse checks is accepted (AI-4).
 - No other third party receives data without owner approval and an
-  update to this file (PRV-3).
-- Article text is untrusted. It goes in tagged blocks marked as data, and
-  output is validated before use.
+  update to this file.
+- Owner text is untrusted input to the model: tagged as data in the
+  prompt, and the output is validated before use (AI-3).
 
 ## Static analysis and scanning
 

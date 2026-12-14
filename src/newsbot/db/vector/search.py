@@ -22,9 +22,8 @@ from newsbot.db.vector.base import (
 class Document(BaseModel):
     """An item to index.
 
-    `text` (for example headline plus capped excerpt) is embedded in memory and never stored.
-    `headline` is the only text the store keeps, and the reranker scores it (COMPLIANCE.md ING-3,
-    RET-4)."""
+    `text` (for example headline plus excerpt) is embedded but not kept in the vector store.
+    `headline` is the only text the store keeps. Postgres holds the excerpt."""
 
     key: str = Field(min_length=1)
     text: str
