@@ -40,11 +40,10 @@ tests can cite it.
 ## 2. Sourcing and anti-scraping (hard bans)
 
 - **SRC-1** News comes only from approved, free, publicly accessible
-  publisher RSS/Atom feeds over `https`, plus the Google News RSS search
-  feed under the limits in §3. No other input.
+  publisher RSS/Atom feeds over `https`, from the publisher itself. No
+  aggregators (§3) and no other input.
 - **SRC-2** No HTML scraping. The fetcher requests feed URLs only. It never
-  requests an article page, a publisher homepage, a Google News article link
-  or any other HTML page, whether or not a feed links to it. It does not
+  requests an article page, a publisher homepage or any other HTML page, whether or not a feed links to it. It does not
   follow item links to resolve, check or enrich them.
 - **SRC-3** Never get around a refusal or a barrier. A `401`, `403` or `451`
   response, a `robots.txt` disallow for the feed path, or a login, paywall
@@ -56,9 +55,7 @@ tests can cite it.
   record with: terms URL, a one-line terms summary, the date checked, and
   these flags:
   - `allow_summary`: may its items be summarised at all;
-  - `allow_web`: may its items appear in the web app;
-  - `allow_intermediate`: may the bot show its items through an
-    intermediate page, such as a Google News link (§3).
+  - `allow_web`: may its items appear in the web app.
 
   A publisher or source with no recorded terms cannot be approved, and the
   code refuses to fetch it.
@@ -66,7 +63,7 @@ tests can cite it.
   stay within the private, non-commercial group (SCOPE-1, SCOPE-2).
   Feed-specific limits are honoured through the flags. CNA bans
   intermediate pages between its feed and the article, so CNA has
-  `allow_intermediate = false` and `allow_web = false`.
+  `allow_web = false`, and the bot links straight to the CNA article.
 - **SRC-6** Source allowlist: only vetted, topic-safe feeds, such as tech,
   science, business, macroeconomics and central banks, and general news
   outlets whose items then pass the content gate (§5). No dedicated
@@ -76,50 +73,29 @@ tests can cite it.
   response size cap, at least 1 s between requests to the same host, and
   the SSRF guard from `.claude/rules/security.md`.
 
-## 3. Google News RSS (aggregator)
+## 3. Aggregators (banned)
 
-Google News RSS search (`https://news.google.com/rss/search?...`) is used as
-an aggregator for two purposes: to discover publisher feeds, and to fill
-gaps when the approved direct feeds do not carry a story. Each item in it
-links to a `news.google.com` redirect URL, not to the publisher's article.
+Owner decision 2026-12-14: Google News is removed. Its terms limit display to
+"your own personal use", its RSS links are `news.google.com` redirects, not
+canonical URLs, and it has no documented, stable feed format.
 
-- **GN-1** Google News is one source with its own publisher record and
-  recorded terms (SRC-4), like any other source. It is not fetched until the
-  owner has checked and recorded Google's terms for its RSS feeds (§15).
-- **GN-2** Only the RSS search endpoint is fetched. The fetcher never
-  requests a `news.google.com` article link and never follows one to find
-  the publisher URL (SRC-2).
-- **GN-3** Discovery. An item's publisher is read from its RSS `<source>`
-  element (name and site URL), when present. Publisher domains that have no
-  publisher record are listed to admins as possible publishers, with counts
-  only. An admin finds the publisher's own RSS feed by hand and adds it
-  through normal approval (SRC-4). The bot never fetches a publisher site to
-  look for a feed.
-- **GN-4** Gap filling. A Google News item may be summarised and delivered
-  only if **all** of these hold:
-  1. its `<source>` domain matches an approved publisher record;
-  2. that publisher has `allow_summary = true` and
-     `allow_intermediate = true`;
-  3. the same story is not available from that publisher's own approved
-     feed in the same run (matched by publisher and normalised headline,
-     because the URLs differ).
-
-  Otherwise the item is dropped before the LLM call.
-- **GN-5** A delivered Google News item shows the publisher name (from the
-  publisher record, never from feed or model text), the label
-  "via Google News", and the link exactly as the feed gives it. This is a
-  recorded owner deviation from DEL-1's canonical-URL rule, for Google News
-  items only (§15, 2026-12-14). Items from direct feeds always use the
-  canonical URL.
-- **GN-6** Google News items follow every other rule in this document:
-  excerpt cap, no storage of excerpts, the content gate, summary limits and
-  retention. On the web they appear only if the publisher has
-  `allow_web = true`.
+- **AGG-1** The service does not fetch, store or deliver anything from
+  Google News, including its RSS search feeds and links.
+- **AGG-2** No other aggregator is used either: no news search feeds, news
+  APIs, feeds built by third parties from scraped pages, or services that
+  re-host publisher content. Every source is a publisher's own feed (SRC-1).
+- **AGG-3** Topics select items from approved publisher feeds (by keyword
+  or similarity). A topic never triggers a search on an outside service.
+- **AGG-4** New publishers are found by people, not by the bot. Users
+  suggest a publisher's own feed with `/suggest`, and admins approve it
+  under SRC-4. The bot never fetches a publisher site to look for a feed.
+- **AGG-5** Adding any aggregator or news API is an escalation trigger
+  (§13).
 
 ## 4. Ingestion, copyright and article data
 
 - **ING-1** From each feed item the fetcher keeps only: headline,
-  canonical URL (or the Google News link, GN-5), publisher (from the
+  canonical URL, publisher (from the
   publisher record), publish time, feed category if present, and an excerpt
   capped at a configured length (default 1,000 characters).
 - **ING-2** Full-text feeds (for example The Verge's Atom `<content>`) are
@@ -221,8 +197,8 @@ the earlier narrow gate.
 ## 7. Delivery
 
 - **DEL-1** Every item shows the headline, the 2 to 4 sentence summary, the
-  publisher's name and a direct link to the canonical article URL (Google
-  News items: GN-5). Publisher and URL come from the database or the input
+  publisher's name and a direct link to the canonical article URL.
+  Publisher and URL come from the database or the input
   set, never from model text.
 - **DEL-2** Every digest carries a one-line label that summaries are
   AI-generated, with a pointer to `/report`.
@@ -357,8 +333,7 @@ the earlier narrow gate.
 - Any money: payments, ads, sponsorship or donations.
 - Summaries longer than SUM-4, storing excerpts or full text, or fetching
   article pages.
-- Resolving Google News links, or showing a publisher with
-  `allow_intermediate = false` through Google News.
+- Adding Google News, any other aggregator or a news API (AGG-5).
 - Showing a publisher with `allow_web = false` on the web, or ignoring a
   feed's terms.
 - Growth towards any IMDA threshold, or any IMDA notice or publisher
@@ -368,13 +343,13 @@ the earlier narrow gate.
 
 | Rule | Enforced in |
 |---|---|
-| SRC-2, SRC-3, SRC-7, GN-2 | `core/sources.py` fetcher (feed URLs only, refusal handling) |
-| SRC-4, GN-4 | approval service and the digest job's source selection |
+| SRC-1, SRC-2, SRC-3, SRC-7, AGG-1 to AGG-3 | `core/sources.py` fetcher (feed URLs only, refusal handling) |
+| SRC-4 | approval service and the digest job's source selection |
 | ING-1, ING-2 | feed parser: excerpt cap applied at parse time |
 | ING-3, ING-4 | digest job: excerpts held in memory only |
 | SAFE-4 | `core/filter.py` blocklist, run before the LLM call and in the fallback |
 | SUM-2 to SUM-6 | `core/summarize/` schema, prompt and validation |
-| DEL-1 to DEL-3, GN-5 | `core/format.py` |
+| DEL-1 to DEL-3 | `core/format.py` |
 | RET-1 | purge step in the digest job |
 | RET-4 | `db/vector/`: stored text capped to headline length |
 | USR-2, TRN-1 to TRN-5 | bot service handlers and services; TRN-3 hide flag checked by the web app |
@@ -392,7 +367,6 @@ Each rule that code enforces has a test that cites the rule ID.
 | 2026-12-14 | Broad content gate (SAFE-1): political and violence items dropped. Replaces the 2026-12-13 narrow gate | Owner |
 | 2026-12-14 | A report hides the item from the web app at once, lists it for admin review and notifies admins on Telegram (TRN-3, TRN-4) | Owner |
 | 2026-12-14 | Provider rule: no training on API data, provider-side logging off; short provider retention for abuse checks accepted, zero data retention not required (PRV-1, PRV-2, PRV-2a) | Owner |
-| 2026-12-14 | Google News RSS used for discovery and limited gap filling (§3); its items keep the Google News link with a "via Google News" label (GN-5) | Owner |
-| pending | Google's terms for Google News RSS checked and recorded (GN-1) | Owner |
+| 2026-12-14 | Google News RSS considered for discovery and limited gap filling, then removed the same day: its terms limit use to "your own personal use", and its links are not canonical. No aggregators (AGG-1 to AGG-5) | Owner |
 | pending | LLM provider terms checked and recorded: no training, logging off, retention period (PRV-1, PRV-2) | Owner |
 | pending | Tracing tool approved as a third party, if any (OBS-2, PRV-3) | Owner |

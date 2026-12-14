@@ -19,7 +19,7 @@ flowchart TB
     admin["<b>Admin</b><br/><i>[Person: owner]</i><br/>Approves users and feeds;<br/>chooses the LLM, prompt and send time"]
     system["<b>news-agent</b><br/><i>[Software system]</i><br/>Fetches news, summarises each topic once a day<br/>and sends every user a personalised digest"]
     telegram["<b>Telegram Bot API</b><br/><i>[External system]</i>"]
-    feeds["<b>News feeds</b><br/><i>[External: RSS/Atom, Google News RSS]</i>"]
+    feeds["<b>News feeds</b><br/><i>[External: publisher RSS/Atom]</i>"]
     llm["<b>LLM provider</b><br/><i>[External: Anthropic by default; OpenAI,<br/>Gemini or OpenAI-compatible]</i>"]
     hf["<b>Hugging Face Hub</b><br/><i>[External: pinned embedding models]</i>"]
 

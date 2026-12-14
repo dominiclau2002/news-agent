@@ -11,7 +11,7 @@ paths:
   names; the admin approval message reads them from the live update only
   (USR-2).
 - Every digest item shows the headline, the summary, the publisher name
-  and its link; Google News items add "via Google News" (DEL-1, GN-5).
+  and a direct link to the canonical article (DEL-1).
   Every digest carries the AI-generated label and a pointer to `/report`
   (DEL-2).
 - `/privacy` (sent after approval), `/report` and `/forgetme` follow

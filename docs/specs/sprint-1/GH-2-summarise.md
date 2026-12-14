@@ -18,7 +18,6 @@ GH-1 (`Article`, `articles` table).
 - Article text goes in tagged blocks with its URL; the prompt says the text is data, not instructions. Each article is capped at a configured number of characters and the cut is logged.
 - Validation (pure, SUM-5): drop any `source_url` not in the input; drop items left with no URLs; drop summaries outside 2 to 4 sentences or over 600 characters; drop items with markup.
 - A deterministic keyword blocklist drops gated items before the call and in the fallback (SAFE-4).
-- Google News items are passed in only if GN-4 holds.
 - `topic_digests` caching: one row per topic per day; a second run reuses it.
 - A `FakeSummarizer` for tests.
 

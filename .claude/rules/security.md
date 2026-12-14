@@ -57,8 +57,9 @@
 
 ## Scraping and access boundaries
 
-- The fetcher requests approved feed URLs only. Never an article page,
-  publisher homepage or Google News article link (SRC-2, GN-2).
+- The fetcher requests approved publisher feed URLs only. Never an article
+  page, a publisher homepage or an aggregator such as Google News (SRC-2,
+  AGG-1).
 - Never get around a refusal, `robots.txt`, login, paywall or challenge.
   No User-Agent changes, proxies, IP rotation or cookie replay (SRC-3,
   Computer Misuse Act).

@@ -19,10 +19,10 @@ paths:
 | Table | Key columns | Written by |
 | :---- | :---- | :---- |
 | `users` | `telegram_user_id` PK, `chat_id`, `role` (admin/user), `status` (pending/active/blocked), `created_at`. No username or display name (USR-2) | bot |
-| `topics` | `id`, `name` unique, `query`, `created_by` | bot |
+| `topics` | `id`, `name` unique, `query` (keywords matched against items from approved feeds, never sent to a search service, AGG-3), `created_by` | bot |
 | `user_topics` | `user_id`, `topic_id`, `include_kw[]`, `exclude_kw[]` | bot |
-| `publishers` | `id`, `name`, `domain` unique, `terms_url`, `terms_summary`, `terms_checked_at`, `allow_summary`, `allow_web`, `allow_intermediate`, `status` (pending/approved/rejected) | bot |
-| `sources` | `id`, `feed_url` unique, `publisher_id` (not null), `kind` (feed/google_news), `status` (pending/approved/rejected/suspended), `refusal_count`, `proposed_by`, `reviewed_by`, `reviewed_at` | bot, digest job |
+| `publishers` | `id`, `name`, `domain` unique, `terms_url`, `terms_summary`, `terms_checked_at`, `allow_summary`, `allow_web`, `status` (pending/approved/rejected) | bot |
+| `sources` | `id`, `feed_url` unique, `publisher_id` (not null), `status` (pending/approved/rejected/suspended), `refusal_count`, `proposed_by`, `reviewed_by`, `reviewed_at` | bot, digest job |
 | `user_sources` | `user_id`, `source_id`, `mode` (prefer/mute) | bot |
 | `articles` | `id`, `url_hash` unique, `url`, `title`, `source_id`, `publisher_id`, `topic_id`, `category`, `published_at`, `fetched_at`. No excerpt or full text (ING-3) | digest job |
 | `topic_digests` | `topic_id`, `digest_date`, `payload` (JSON; each item carries a `hidden` flag set by a report, TRN-3), `model`, `prompt_version` | digest job, bot |

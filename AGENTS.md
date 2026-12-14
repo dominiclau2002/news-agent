@@ -29,14 +29,14 @@ time. If a request conflicts with one of these, stop and flag it — see
   (SCOPE-1, SCOPE-2). No public pages, open registration, payments or ads.
 - A user is identified only by the numeric Telegram `from.id`. Usernames
   and display names are never stored (USR-2).
-- News comes only from approved, free, public publisher RSS/Atom feeds over
-  `https`, plus Google News RSS search under `COMPLIANCE.md` §3. The fetcher
-  requests feed URLs only: never an article page, a publisher homepage or a
-  Google News article link (SRC-2, GN-2). Never get around a `401`, `403`,
+- News comes only from approved, free, public RSS/Atom feeds over `https`
+  that publishers provide themselves. No Google News, other aggregators or
+  news APIs (AGG-1 to AGG-5). The fetcher requests feed URLs only: never an
+  article page or a publisher homepage (SRC-2). Never get around a `401`, `403`,
   `451`, `robots.txt` block, login or paywall (SRC-3).
 - A publisher's terms are recorded before its feed is approved or fetched
-  (SRC-4). Its flags (`allow_summary`, `allow_web`, `allow_intermediate`)
-  are honoured everywhere.
+  (SRC-4). Its flags (`allow_summary`, `allow_web`) are honoured
+  everywhere.
 - Article excerpts live in memory during one digest run only, capped at
   parse time. Never store full text or excerpts anywhere: database, vector
   store, files, logs, caches or traces (ING-1 to ING-3). Never build any
@@ -83,7 +83,9 @@ time. If a request conflicts with one of these, stop and flag it — see
   parameters, or message text. Log IDs, counts, stage names and exception
   class names.
 - Do not fetch, crawl or scrape any HTML page, or follow item links, to
-  get article text or a canonical URL (SRC-2, GN-2).
+  get article text or a canonical URL (SRC-2).
+- Do not add Google News, another aggregator or a news API as a source
+  (AGG-1 to AGG-5).
 - Do not add a column, file, cache or vector-store field that holds article
   excerpts or full text (ING-3, RET-4).
 - Do not add entity extraction, a people index or per-person lookup over
@@ -159,8 +161,9 @@ Telegram ──webhook──> FastAPI bot service (scale-to-zero container)
                         PostgreSQL
                               ▲ read/write
 GitHub Actions cron ──> python -m newsbot.jobs.digest   (once a day)
-                          1. fetch approved feeds + Google News queries; keep
-                             metadata, hold capped excerpts in memory only
+                          1. fetch approved publisher feeds; match items to
+                             topics; keep metadata, hold capped excerpts in
+                             memory only
                           2. drop blocked items (blocklist), then summarise and
                              gate each topic in one call per day (cached)
                           3. for each active user with no delivery today:
@@ -294,8 +297,8 @@ unrelated jobs.
   user.
 - Suggested feed URLs must be `https` and must not resolve to private,
   loopback or link-local addresses.
-- Only publishers with recorded terms are fetched. Google News items are
-  delivered only under `COMPLIANCE.md` §3.
+- Only publishers with recorded terms are fetched. No aggregators
+  (`COMPLIANCE.md` §3).
 - Every PR runs the security scan (Semgrep, Bandit, pip-audit, gitleaks).
   See the README's "Security scanning" section and
   `.claude/rules/security.md`.

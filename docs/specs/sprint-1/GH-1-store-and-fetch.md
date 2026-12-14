@@ -4,7 +4,7 @@ The GitHub issue is authoritative for the acceptance criteria once it exists; un
 
 ## Goal
 
-Create the database schema and a command that fetches approved feeds and topic queries into `articles`.
+Create the database schema and a command that fetches approved publisher feeds into `articles`.
 
 ## Depends on
 
@@ -14,10 +14,10 @@ sprint-0 scaffold (config, security helpers).
 
 - `migrations/001_init.sql` creating every table in `.claude/rules/database.md` with the listed keys, uniques and foreign keys.
 - A tiny migration runner (`python -m newsbot.db.migrate`) that applies unapplied files in order and records them in `schema_migrations`.
-- `core/sources.py`: fetch an approved RSS/Atom feed or a Google News RSS search URL for a topic query, with the configured User-Agent, 15 s timeout, size cap and 1 s per-host spacing (SRC-7). It requests feed URLs only, never an item link (SRC-2, GN-2). A `401`, `403`, `451`, `robots.txt` disallow, login or paywall response stops that feed and counts a refusal; 3 in a row suspend the source (SRC-3). Returns plain `Article` objects with the excerpt cut to the cap at parse time (ING-1, ING-2). Google News items carry the publisher from their `<source>` element (GN-3).
+- `core/sources.py`: fetch an approved publisher RSS/Atom feed, with the configured User-Agent, 15 s timeout, size cap and 1 s per-host spacing (SRC-7). It requests feed URLs only, never an item link (SRC-2). No Google News or other aggregators (AGG-1, AGG-2). A `401`, `403`, `451`, `robots.txt` disallow, login or paywall response stops that feed and counts a refusal; 3 in a row suspend the source (SRC-3). Returns plain `Article` objects with the excerpt cut to the cap at parse time (ING-1, ING-2).
 - Only sources whose publisher is approved with recorded terms are fetched (SRC-4).
 - `core/filter.py` (pure): normalise URLs (strip tracking params), hash them, keep items from the last 26 hours.
-- `jobs/fetch.py`: a function the digest job calls in the same process (ING-4). For each approved source and each topic query, fetch, filter and insert new article **metadata** (skip existing `url_hash`). Excerpts are returned in memory and never written (ING-3).
+- `jobs/fetch.py`: a function the digest job calls in the same process (ING-4). For each approved source, fetch, filter, match items to topics by their keywords (AGG-3) and insert new article **metadata** (skip existing `url_hash`). Excerpts are returned in memory and never written (ING-3).
 - A seed command that inserts the admins from `ADMIN_TELEGRAM_IDS` as `active` admins.
 
 ## Out of scope

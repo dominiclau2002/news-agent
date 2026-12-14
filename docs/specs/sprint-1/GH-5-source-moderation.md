@@ -13,7 +13,7 @@ GH-1, GH-4.
 ## Scope
 
 - `/suggest <feed url>`: accept only `https` URLs, refuse private and local addresses (SSRF guard), check `robots.txt`, fetch once to confirm it parses as a feed, store as `pending`, notify admins with Approve/Reject buttons.
-- Approval requires a publisher record with terms URL, terms summary, date checked and the `allow_summary`, `allow_web` and `allow_intermediate` flags (SRC-4). Publisher domains found through Google News are listed to admins as possible publishers (GN-3).
+- Approval requires a publisher record with terms URL, terms summary, date checked and the `allow_summary` and `allow_web` flags (SRC-4). `/suggest` refuses known aggregator hosts such as `news.google.com` (AGG-1, AGG-2).
 - `/pending` (admins): list pending users and sources.
 - `/sources`: approved sources with Mute/Prefer buttons per user (`user_sources`).
 - Digest assembly drops muted sources' links for that user and lists preferred sources first.
