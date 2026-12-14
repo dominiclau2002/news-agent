@@ -186,7 +186,7 @@ def test_sparse_vector_requires_matching_lengths():
 # --- HybridSearcher -------------------------------------------------------------------
 
 
-# Synthetic articles (COMPLIANCE.md RET-5). `text` stands in for headline plus excerpt.
+# Synthetic articles with invented names. `text` stands in for headline plus excerpt.
 DOCS = [
     Document(
         key="long",
@@ -231,7 +231,7 @@ def test_searcher_without_sparse_embedder_uses_dense_only(store):
 
 
 def test_searcher_stores_headline_not_embedded_text(store):
-    """COMPLIANCE.md ING-3, RET-4: the embedded text (with the excerpt) is never stored."""
+    """The embedded text (with the excerpt) is not stored; only the headline is."""
     searcher = HybridSearcher(store, FakeDense(), FakeSparse())
     searcher.index(DOCS)
     stored = {r.key: r.text for r in store.get([d.key for d in DOCS])}
@@ -240,7 +240,7 @@ def test_searcher_stores_headline_not_embedded_text(store):
 
 
 def test_stored_text_is_capped_to_headline_length():
-    """COMPLIANCE.md RET-4: an excerpt-sized text cannot reach the store."""
+    """An excerpt-sized text cannot reach the store."""
     too_long = "x" * (MAX_STORED_TEXT_CHARS + 1)
     with pytest.raises(ValueError):
         VectorRecord(key="a", dense=[1.0], text=too_long)

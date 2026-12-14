@@ -17,7 +17,7 @@ agent, follow `AGENTS.md` and skip this section.
 2. `COMPLIANCE.md` — binding legal and behaviour rules (Singapore PDPA,
    IMDA, copyright, anti-scraping). Breaking them can be illegal. Check
    every change against them, cite rule IDs in code, tests and PRs, and
-   stop at anything in its §13 escalation list.
+   stop at anything in its §11 escalation list.
 3. `.claude/lessons.md` — hard-won patterns and past corrections. Do not
    re-solve a problem already logged there.
 4. The `.claude/rules/*.md` file(s) that match what you're about to touch —
@@ -71,9 +71,9 @@ twice by two different sessions.
 
 ### 4. Compliance check in every plan
 - Every plan names the `COMPLIANCE.md` rule IDs the change touches and how
-  it obeys them. A plan that needs an HTML page fetch, stored excerpts, a
-  public page, payments or a weaker content gate stops and goes to the
-  owner instead.
+  it obeys them. A plan that needs an HTML page fetch, full article text,
+  AI-written news text, feed content sent to an LLM, a second user, a
+  public page or payments stops and goes to the owner instead.
 
 ### 5. Verification before done
 - Never mark a task complete without proving it: run the tests, start the

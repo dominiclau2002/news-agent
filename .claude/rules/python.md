@@ -17,7 +17,7 @@ paths:
   `os.environ` elsewhere.
 - Pure logic in `src/newsbot/core/` must not import FastAPI or database
   drivers. LLM SDKs are imported only by the provider adapters in
-  `core/summarize/`; vector database clients and
+  `core/preferences/`; vector database clients and
   embedding libraries only by `db/vector/` adapters.
 - Route handlers stay thin — they verify, parse, call one service function
   and answer.

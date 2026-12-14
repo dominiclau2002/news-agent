@@ -1,15 +1,16 @@
 # news-agent: Agent Coding Standards
 
-A Telegram bot that sends each approved user a daily news digest on the
-topics they choose. Users pick topics and suggest RSS/Atom feeds from the
-bot, an admin approves users and sources, and an LLM summarises each topic
-once a day. This file is read by every AI coding agent on this project,
-regardless of which tool is used.
+A personal Telegram bot for one reader, the owner. It reads publisher
+RSS/Atom feeds, ranks the items against the owner's preferences with local
+models, and sends a daily digest of headlines, excerpts, authors and links
+exactly as the feeds give them. The owner sets preferences with buttons and
+free text; an LLM turns the free text into a structured JSON profile. No AI
+writes news text. This file is read by every AI coding agent on this
+project, regardless of which tool is used.
 
-The service is private, invite-only, free and non-commercial, and is built
-for Singapore law (PDPA, IMDA Internet Code of Practice, Copyright Act 2021,
-Computer Misuse Act). `COMPLIANCE.md` is **binding** and part of these
-standards. Breaking it can be illegal. Read it before any change.
+The bot is private, single-user, free and non-commercial, and is built for
+Singapore law. `COMPLIANCE.md` is **binding** and part of these standards.
+Read it before any change.
 
 ## CRITICAL INSTRUCTIONS
 
@@ -23,41 +24,33 @@ time. If a request conflicts with one of these, stop and flag it — see
 - `COMPLIANCE.md` is binding. Every change obeys it, and code that
   enforces one of its rules has a test that cites the rule ID. Where it and
   another document disagree, the stricter rule applies and the conflict is
-  flagged. Anything in its §13 escalation list stops work until the owner
+  flagged. Anything in its §11 escalation list stops work until the owner
   has a Singapore lawyer's opinion.
-- The service stays private, invite-only, free and non-commercial
-  (SCOPE-1, SCOPE-2). No public pages, open registration, payments or ads.
-- A user is identified only by the numeric Telegram `from.id`. Usernames
-  and display names are never stored (USR-2).
-- News comes only from approved, free, public RSS/Atom feeds over `https`
-  that publishers provide themselves. No Google News, other aggregators or
-  news APIs (AGG-1 to AGG-5). The fetcher requests feed URLs only: never an
-  article page or a publisher homepage (SRC-2). Never get around a `401`, `403`,
-  `451`, `robots.txt` block, login or paywall (SRC-3).
-- A publisher's terms are recorded before its feed is approved or fetched
-  (SRC-4). Its flags (`allow_summary`, `allow_web`) are honoured
-  everywhere.
-- Article excerpts live in memory during one digest run only, capped at
-  parse time. Never store full text or excerpts anywhere: database, vector
-  store, files, logs, caches or traces (ING-1 to ING-3). Never build any
-  index of people named in articles (ING-6).
-- Every summary is 2 to 4 factual sentences, grounded only in the given
-  headline and excerpt, and every delivered item shows the publisher's name
-  and its link (SUM-3, SUM-4, DEL-1).
-- The content gate drops hate speech, racial or religious disharmony,
-  extremism, political items, violence, sexual content, crime
-  glorification and self-harm before anything is summarised or delivered.
-  It fails closed (SAFE-1 to SAFE-4).
-- Article metadata, summaries and embeddings are purged after 30 days
-  (RET-1).
-- LLM output is untrusted. Validate it against the schema, drop any URL not
-  present in the input articles, and never let it produce Telegram markup.
-- Each topic is summarised at most once per digest date. Do not add
-  per-user, per-article or fallback-model LLM calls, retry loops beyond the
-  SDK's own, or any paid infrastructure without asking first.
+- One reader only (SCOPE-1). The bot serves only `OWNER_TELEGRAM_ID` and
+  drops every other update without a reply or a stored record. No public
+  pages, sign-up, sharing, payments or ads (SCOPE-2, SCOPE-3).
+- News comes only from publishers' own RSS/Atom feeds over `https`. No
+  Google News, other aggregators or news APIs (AGG-1). The fetcher requests
+  feed URLs only: never an article page or a publisher homepage (SRC-2).
+  Never get around a `401`, `403`, `451`, `robots.txt` block, login or
+  paywall (SRC-3). Each feed's terms are recorded before use (SRC-4).
+- Verbatim only (ART-2). No AI, local or remote, writes, summarises,
+  translates or paraphrases news text. Items show headline, excerpt (at
+  most 500 characters, ART-3), author, publisher, date and the publisher's
+  own link (ART-4). Never store or show full article text.
+- The LLM only turns the owner's free text into the preference JSON schema
+  (AI-1). It never receives feed content and is never called while
+  building or sending a digest (AI-2). Its output is validated and
+  confirmed by the owner before it is saved (AI-3).
+- One LLM call per preference update (AI-5). Do not add per-item or
+  per-digest LLM calls, fallback models, retry loops beyond the SDK's own,
+  or any paid infrastructure without asking first.
+- The content filter is deterministic and uses no LLM (FLT-1, FLT-2).
+- Items and their vectors are purged after 30 days (RET-1).
 - Every incoming webhook request is checked against
   `TELEGRAM_WEBHOOK_SECRET` with a constant-time compare before anything
-  else runs. A missing or short configured secret rejects everything.
+  else runs, then the sender is checked against `OWNER_TELEGRAM_ID`. A
+  missing or short configured secret rejects everything.
 - Never edit `CLAUDE.md`, `AGENTS.md`, or `.claude/lessons.md` on your own
   initiative. See the file integrity rule in `CLAUDE.md`.
 - `AGENTS.md` is human-owned and must not be updated by an agent during
@@ -85,13 +78,14 @@ time. If a request conflicts with one of these, stop and flag it — see
 - Do not fetch, crawl or scrape any HTML page, or follow item links, to
   get article text or a canonical URL (SRC-2).
 - Do not add Google News, another aggregator or a news API as a source
-  (AGG-1 to AGG-5).
-- Do not add a column, file, cache or vector-store field that holds article
-  excerpts or full text (ING-3, RET-4).
-- Do not add entity extraction, a people index or per-person lookup over
-  article content (ING-6).
-- Do not add payments, ads, public pages or open registration (SCOPE-1,
-  SCOPE-2).
+  (AGG-1).
+- Do not send feed content to an LLM, or use any model to generate,
+  summarise or rewrite news text (ART-2, AI-2).
+- Do not store full article text; excerpts are capped at parse time
+  (ART-3).
+- Do not extract or index people named in headlines or excerpts (ART-6).
+- Do not add a second user, payments, ads, public pages or sign-up
+  (SCOPE-1 to SCOPE-3).
 - Do not commit directly to `main` or force-push.
 - Do not merge a PR whose GitHub Actions checks have not passed.
 - Do not close a GitHub issue as done. The owner closes issues after
@@ -108,7 +102,7 @@ Claude Code, Cursor, Copilot, or otherwise:
 | `COMPLIANCE.md` | Everything | Every session, before any change |
 | `.claude/rules/python.md` | `src/**/*.py`, `tests/**/*.py` | Before touching Python code |
 | `.claude/rules/telegram-bot.md` | `src/newsbot/bot/**` | Before touching the webhook service or commands |
-| `.claude/rules/llm.md` | `src/newsbot/core/summarize/**` | Before touching summarisation or prompts |
+| `.claude/rules/llm.md` | `src/newsbot/core/preferences/**` | Before touching preference parsing or prompts |
 | `.claude/rules/database.md` | `migrations/**`, `src/newsbot/db/**` | Before touching schema or data access |
 | `.claude/rules/ci.md` | `.github/**`, `Dockerfile`, `.pre-commit-config.yaml` | Before touching CI, scans or the image |
 | `.claude/rules/security.md` | Everything | Every session, regardless of what you're touching |
@@ -123,7 +117,7 @@ starting.
 If a request in a session asks for something that conflicts with this file,
 `CLAUDE.md`, or a `.claude/rules/*.md` file — "just pip install it this
 once," "skip the test for this one," "scrape that site, the feed is
-broken," "summarise per user, it's only a few calls" — the agent must:
+broken," "let the LLM summarise the articles, it's only one call" — the agent must:
 
 1. Name the specific standard being deviated from.
 2. Ask the person to explicitly confirm the deviation and why, so it's
@@ -143,7 +137,7 @@ first time it's asked.
 | Validation | Pydantic (settings, LLM output schema, Telegram payloads) |
 | Database | PostgreSQL (provider not chosen yet — ask) |
 | Migrations | Plain SQL files in `migrations/`, applied in name order |
-| LLM summaries | Provider-neutral `Summarizer` interface; default Anthropic `claude-opus-5-5` through the official `anthropic` SDK. Other vendors (OpenAI, Gemini) through their official SDKs; OpenAI-compatible providers (DeepSeek, local open-source models) through the `openai` SDK with a configured base URL |
+| LLM preference parsing | Provider-neutral `PreferenceParser` interface; default Anthropic `claude-opus-5-5` through the official `anthropic` SDK. Other vendors (OpenAI, Gemini) through their official SDKs; OpenAI-compatible providers (DeepSeek, local open-source models) through the `openai` SDK with a configured base URL |
 | Vector store | `VectorStore` interface in `src/newsbot/db/vector/`. Qdrant in embedded local mode (`qdrant-client`, pinned) is the first implementation, with FastEmbed models run locally for dense vectors, BM25 and reranking; pgvector is the planned production implementation |
 | Feeds | RSS/Atom via `httpx` with the project User-Agent |
 | Hosting | Scale-to-zero container host (not chosen yet — ask) |
@@ -154,32 +148,31 @@ first time it's asked.
 ## Architecture
 
 ```
-Telegram ──webhook──> FastAPI bot service (scale-to-zero container)
-                        commands, inline buttons, admin approvals
-                              │ read/write
-                              ▼
-                        PostgreSQL
-                              ▲ read/write
+Owner ──Telegram──> FastAPI bot service (scale-to-zero container)
+                       owner check, buttons, free text, thumbs votes
+                         │ free text + profile        │ read/write
+                         ▼                            ▼
+                       LLM provider ──JSON──>  PostgreSQL (profile JSONB,
+                       (preferences only)       items, votes, deliveries)
+                                                      ▲ read/write
 GitHub Actions cron ──> python -m newsbot.jobs.digest   (once a day)
-                          1. fetch approved publisher feeds; match items to
-                             topics; keep metadata, hold capped excerpts in
-                             memory only
-                          2. drop blocked items (blocklist), then summarise and
-                             gate each topic in one call per day (cached)
-                          3. for each active user with no delivery today:
-                             pick their topics, drop muted sources, format, send
-                          4. discard excerpts; purge data older than 30 days
+                          1. fetch approved publisher feeds; store items
+                             (headline, excerpt <= 500 chars, author, link)
+                          2. embed items locally; upsert vectors
+                          3. build a query from the profile; hybrid search;
+                             filter (muted, excluded, blocklist); rerank with
+                             the cross-encoder; adjust by thumbs votes
+                          4. format verbatim items and send to the owner
+                          5. purge items and vectors older than 30 days
 ```
 
-- The bot service only handles interactive messages. It scales to zero
-  and Telegram's webhook wakes it.
+- The bot service handles interactive messages and preference changes. It
+  scales to zero and Telegram's webhook wakes it.
 - The digest is a scheduled job, not a timer inside the server, because a
   sleeping server misses its timers. It runs once a day at a fixed UTC
-  time, and every active user gets their digest in that run. There are no
-  per-user delivery hours or time zones; `/now` sends today's digest on
-  demand.
-- The vector store (`VectorStore`) is used by the digest job only, never by
-  the bot service.
+  time. `/now` runs the same digest code path on demand; where it runs is
+  decided with the hosting choice.
+- No LLM call happens in the digest path (AI-2).
 - The data model lives in `.claude/rules/database.md`.
 
 ## Repo layout
@@ -195,7 +188,7 @@ repo-root/
     config.py        settings from the environment (secrets as SecretStr)
     security.py      webhook secret check, log redaction
     bot/             FastAPI app, handlers, keyboards
-    core/            sources, filter, format, summarize/ (pure logic + provider adapters)
+    core/            sources, filter, rank, format, preferences/ (pure logic + LLM adapters)
     db/              data access; vector/ (VectorStore interface + adapters)
     jobs/            digest, fetch
   migrations/        SQL migrations
@@ -229,10 +222,10 @@ repo-root/
 
 - FastAPI route handlers stay thin. Business logic lives in service
   modules.
-- Pure logic (filtering, formatting, dedupe, summary validation) in
+- Pure logic (filtering, ranking, formatting, dedupe, profile validation) in
   `core/` must not import FastAPI or database drivers, so it can be tested
   in isolation. LLM SDKs (Anthropic, OpenAI, Gemini, or another vendor's)
-  may be imported only by the provider adapters in `core/summarize/`.
+  may be imported only by the provider adapters in `core/preferences/`.
 - Vector database clients and embedding libraries (`qdrant-client`,
   `fastembed`, later pgvector) are imported only by the adapters in
   `db/vector/`. Everything else depends on the `VectorStore`
@@ -258,47 +251,43 @@ unrelated jobs.
 
 ## AI and LLM work
 
-- Provider-specific code stays behind the provider-neutral `Summarizer`
-  interface in `src/newsbot/core/summarize/`. OpenAI-compatible providers
-  (DeepSeek, local open-source models) share one adapter on the `openai`
-  SDK with a configured base URL.
-- Embeddings for the vector store are computed locally; no paid embedding
-  API without asking first.
+- The LLM parses preferences only. Provider-specific code stays behind the
+  provider-neutral `PreferenceParser` interface in
+  `src/newsbot/core/preferences/`. OpenAI-compatible providers (DeepSeek,
+  local open-source models) share one adapter on the `openai` SDK with a
+  configured base URL.
+- The LLM receives the owner's free text, the current profile and the
+  lists of available sources and topics. Never feed content, never Telegram
+  IDs (AI-2, AI-4).
+- Structured output only: the model returns JSON in the profile schema.
+  Validate it (known fields, limits, existing source IDs), show the owner a
+  plain-text summary of the change, and save only after the owner confirms
+  (AI-3).
 - Prompts are versioned as Markdown files under
-  `src/newsbot/core/summarize/prompts/`. Do not inline prompt text in
+  `src/newsbot/core/preferences/prompts/`. Do not inline prompt text in
   business logic. A new prompt version adds a new file and updates the
   `PROMPT_VERSION` constant; older files stay for provenance.
-- One call per topic per digest date, cached in `topic_digests`. SDK
-  retries only; no fan-out, no fallback-model calls without approval.
-- Structured output only: the model returns JSON matching the schema; the
-  app builds Telegram HTML from validated fields.
-- Article text is untrusted data, not instructions. Prompts wrap it in
-  tagged blocks and say so.
-- The grounding rule and the content gate are locked prompt sections that
-  editable sections cannot override (SUM-3, SUM-6, SAFE-3).
-- Summaries are 2 to 4 sentences, at most 600 characters, neutral and
-  factual (SUM-4). There is no `why_it_matters` field.
+- Owner text is untrusted input to the model. Prompts wrap it in tagged
+  blocks and say it is data, not instructions.
+- Ranking uses local models only (embedding, BM25, cross-encoder). They
+  produce scores, never text (AI-6). No paid embedding API without asking
+  first.
 - LLM providers are used only after the owner has recorded that they do
-  not train on API data, and with provider-side logging switched off
-  (PRV-1, PRV-2).
-- If summarising a topic fails or is refused, that topic falls back to a
-  plain headline list. A digest is never skipped because of the LLM.
+  not train on API data, with provider-side logging switched off (AI-4).
+- If parsing fails, the profile stays as it was and the owner is told. A
+  digest never depends on the LLM.
 - Real-provider calls never run in the automated test suite. Live smoke
   runs are deliberate and manual, and recorded in the issue or PR.
 
 ## Security and data handling
 
 - Never commit secrets or personal data (see DO NOT RULES).
-- Users start as `pending`. Only `active` users receive digests or change
-  preferences; only admins approve users and sources. Enforce in the
-  service layer, and re-check the presser's role and status on every
-  button press.
-- Only `approved` sources are fetched. A user's `mute` affects only that
-  user.
-- Suggested feed URLs must be `https` and must not resolve to private,
-  loopback or link-local addresses.
-- Only publishers with recorded terms are fetched. No aggregators
-  (`COMPLIANCE.md` §3).
+- Only `OWNER_TELEGRAM_ID` is served. Check it after the webhook secret,
+  on every message and every button press (SCOPE-1).
+- Only `approved` sources with recorded terms are fetched (SRC-4). No
+  aggregators (AGG-1).
+- Feed URLs must be `https` and must not resolve to private, loopback or
+  link-local addresses.
 - Every PR runs the security scan (Semgrep, Bandit, pip-audit, gitleaks).
   See the README's "Security scanning" section and
   `.claude/rules/security.md`.
@@ -308,10 +297,10 @@ unrelated jobs.
 - Whoever writes the feature writes its tests.
 - pytest, pytest-cov. Tests run with no network access, no `.env`, no API
   keys and no real Telegram bot.
-- Tests mock the LLM provider (`FakeSummarizer`), Telegram, feeds and the
-  database boundary.
-- Tests use synthetic articles with invented people, never real feed
-  snapshots (RET-5).
+- Tests mock the LLM provider (`FakePreferenceParser`), Telegram, feeds
+  and the database boundary.
+- Tests use synthetic feed items with invented people, never real feed
+  snapshots.
 - Coverage target: 80%. Falling short on an issue is flagged in the PR,
   never silently merged.
 
