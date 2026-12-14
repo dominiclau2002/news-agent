@@ -33,6 +33,7 @@ sprint-0 scaffold. Independent of GH-1 to GH-7; using it in the digest job (for 
 - `src/newsbot/db/vector/qdrant.py`: `QdrantVectorStore` (named `dense` cosine vector, `bm25` sparse vector with the IDF modifier, UUIDv5 point IDs from the record key) and `open_qdrant_store(path, collection, dimensions)`.
 - `src/newsbot/db/vector/fastembed_models.py`: FastEmbed adapters for the three protocols, loading models lazily.
 - Settings: `QDRANT_PATH` (default `.qdrant`, gitignored).
+- Compliance (added 2026-12-14): `Document.text` is embedded in memory only; the store keeps `Document.headline`, and `VectorRecord.text` is capped at `MAX_STORED_TEXT_CHARS` so an excerpt cannot be stored (ING-3, RET-4).
 
 ## Out of scope
 

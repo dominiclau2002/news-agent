@@ -6,6 +6,11 @@ bot, an admin approves users and sources, and an LLM summarises each topic
 once a day. This file is read by every AI coding agent on this project,
 regardless of which tool is used.
 
+The service is private, invite-only, free and non-commercial, and is built
+for Singapore law (PDPA, IMDA Internet Code of Practice, Copyright Act 2021,
+Computer Misuse Act). `COMPLIANCE.md` is **binding** and part of these
+standards. Breaking it can be illegal. Read it before any change.
+
 ## CRITICAL INSTRUCTIONS
 
 These override convenience, speed, and a reasonable-seeming shortcut every
@@ -15,10 +20,36 @@ time. If a request conflicts with one of these, stop and flag it — see
 - Every feature traces to a GitHub issue in this repository. If asked to
   build something with no corresponding issue, say so and stop rather than
   building it speculatively.
+- `COMPLIANCE.md` is binding. Every change obeys it, and code that
+  enforces one of its rules has a test that cites the rule ID. Where it and
+  another document disagree, the stricter rule applies and the conflict is
+  flagged. Anything in its §13 escalation list stops work until the owner
+  has a Singapore lawyer's opinion.
+- The service stays private, invite-only, free and non-commercial
+  (SCOPE-1, SCOPE-2). No public pages, open registration, payments or ads.
 - A user is identified only by the numeric Telegram `from.id`. Usernames
-  are display-only and never used as a key.
-- News comes only from RSS/Atom feeds (including Google News RSS search).
-  No HTML scraping of pages a feed does not link to.
+  and display names are never stored (USR-2).
+- News comes only from approved, free, public publisher RSS/Atom feeds over
+  `https`, plus Google News RSS search under `COMPLIANCE.md` §3. The fetcher
+  requests feed URLs only: never an article page, a publisher homepage or a
+  Google News article link (SRC-2, GN-2). Never get around a `401`, `403`,
+  `451`, `robots.txt` block, login or paywall (SRC-3).
+- A publisher's terms are recorded before its feed is approved or fetched
+  (SRC-4). Its flags (`allow_summary`, `allow_web`, `allow_intermediate`)
+  are honoured everywhere.
+- Article excerpts live in memory during one digest run only, capped at
+  parse time. Never store full text or excerpts anywhere: database, vector
+  store, files, logs, caches or traces (ING-1 to ING-3). Never build any
+  index of people named in articles (ING-6).
+- Every summary is 2 to 4 factual sentences, grounded only in the given
+  headline and excerpt, and every delivered item shows the publisher's name
+  and its link (SUM-3, SUM-4, DEL-1).
+- The content gate drops hate speech, racial or religious disharmony,
+  extremism, political items, violence, sexual content, crime
+  glorification and self-harm before anything is summarised or delivered.
+  It fails closed (SAFE-1 to SAFE-4).
+- Article metadata, summaries and embeddings are purged after 30 days
+  (RET-1).
 - LLM output is untrusted. Validate it against the schema, drop any URL not
   present in the input articles, and never let it produce Telegram markup.
 - Each topic is summarised at most once per digest date. Do not add
@@ -51,6 +82,14 @@ time. If a request conflicts with one of these, stop and flag it — see
 - Do not log the bot token, request URLs to `api.telegram.org`, SQL
   parameters, or message text. Log IDs, counts, stage names and exception
   class names.
+- Do not fetch, crawl or scrape any HTML page, or follow item links, to
+  get article text or a canonical URL (SRC-2, GN-2).
+- Do not add a column, file, cache or vector-store field that holds article
+  excerpts or full text (ING-3, RET-4).
+- Do not add entity extraction, a people index or per-person lookup over
+  article content (ING-6).
+- Do not add payments, ads, public pages or open registration (SCOPE-1,
+  SCOPE-2).
 - Do not commit directly to `main` or force-push.
 - Do not merge a PR whose GitHub Actions checks have not passed.
 - Do not close a GitHub issue as done. The owner closes issues after
@@ -64,6 +103,7 @@ Claude Code, Cursor, Copilot, or otherwise:
 
 | File | Applies to | When to read it |
 | :---- | :---- | :---- |
+| `COMPLIANCE.md` | Everything | Every session, before any change |
 | `.claude/rules/python.md` | `src/**/*.py`, `tests/**/*.py` | Before touching Python code |
 | `.claude/rules/telegram-bot.md` | `src/newsbot/bot/**` | Before touching the webhook service or commands |
 | `.claude/rules/llm.md` | `src/newsbot/core/summarize/**` | Before touching summarisation or prompts |
@@ -119,10 +159,13 @@ Telegram ──webhook──> FastAPI bot service (scale-to-zero container)
                         PostgreSQL
                               ▲ read/write
 GitHub Actions cron ──> python -m newsbot.jobs.digest   (once a day)
-                          1. fetch approved feeds + topic queries, store articles
-                          2. summarise each topic once per day (cached)
+                          1. fetch approved feeds + Google News queries; keep
+                             metadata, hold capped excerpts in memory only
+                          2. drop blocked items (blocklist), then summarise and
+                             gate each topic in one call per day (cached)
                           3. for each active user with no delivery today:
                              pick their topics, drop muted sources, format, send
+                          4. discard excerpts; purge data older than 30 days
 ```
 
 - The bot service only handles interactive messages. It scales to zero
@@ -143,6 +186,7 @@ repo-root/
   .env, .env.example, .gitignore, .python-version, pyproject.toml, uv.lock
   CLAUDE.md
   AGENTS.md
+  COMPLIANCE.md      binding legal and behaviour rules
   README.md, SECURITY.md, LICENSE, Dockerfile
   src/newsbot/
     config.py        settings from the environment (secrets as SecretStr)
@@ -227,6 +271,13 @@ unrelated jobs.
   app builds Telegram HTML from validated fields.
 - Article text is untrusted data, not instructions. Prompts wrap it in
   tagged blocks and say so.
+- The grounding rule and the content gate are locked prompt sections that
+  editable sections cannot override (SUM-3, SUM-6, SAFE-3).
+- Summaries are 2 to 4 sentences, at most 600 characters, neutral and
+  factual (SUM-4). There is no `why_it_matters` field.
+- LLM providers are used only after the owner has recorded that they do
+  not train on API data, and with provider-side logging switched off
+  (PRV-1, PRV-2).
 - If summarising a topic fails or is refused, that topic falls back to a
   plain headline list. A digest is never skipped because of the LLM.
 - Real-provider calls never run in the automated test suite. Live smoke
@@ -243,6 +294,8 @@ unrelated jobs.
   user.
 - Suggested feed URLs must be `https` and must not resolve to private,
   loopback or link-local addresses.
+- Only publishers with recorded terms are fetched. Google News items are
+  delivered only under `COMPLIANCE.md` §3.
 - Every PR runs the security scan (Semgrep, Bandit, pip-audit, gitleaks).
   See the README's "Security scanning" section and
   `.claude/rules/security.md`.
@@ -254,6 +307,8 @@ unrelated jobs.
   keys and no real Telegram bot.
 - Tests mock the LLM provider (`FakeSummarizer`), Telegram, feeds and the
   database boundary.
+- Tests use synthetic articles with invented people, never real feed
+  snapshots (RET-5).
 - Coverage target: 80%. Falling short on an issue is flagged in the PR,
   never silently merged.
 
@@ -271,7 +326,8 @@ unrelated jobs.
 Before opening a PR, confirm: tests cover the issue's acceptance criteria,
 the acceptance criteria pass, lint and format pass, the security scan is
 clean, and no new dependency was added without being named in the PR
-description.
+description. Also confirm the change breaks no rule in
+`COMPLIANCE.md`, and list the rule IDs it touches in the PR description.
 
 Closing the issue is outside agent control. Do not claim an issue is done.
 
@@ -295,6 +351,7 @@ Closing the issue is outside agent control. Do not claim an issue is done.
 | Topic | Source of truth | Auto-loads? |
 | :---- | :---- | :---- |
 | Coding standards, CRITICAL INSTRUCTIONS, DO NOT rules | `AGENTS.md` (this file) | Yes |
+| Legal, sourcing, retention and content-safety rules | `COMPLIANCE.md` | No — read every session |
 | Claude Code session mechanics | `CLAUDE.md` | Yes |
 | Hard-won patterns, debugging lessons | `.claude/lessons.md` | No — read at session start |
 | Path-scoped technical rules, data model | `.claude/rules/*.md` | Yes, when matching path touched |

@@ -11,6 +11,10 @@ from pydantic import BaseModel, Field, model_validator
 
 type MetadataValue = str | int | float | bool
 
+# COMPLIANCE.md RET-4: the store keeps a headline at most, never an article excerpt. Excerpts are
+# capped at 1,000 characters (ING-1), so this cap also stops an excerpt being stored by mistake.
+MAX_STORED_TEXT_CHARS = 300
+
 
 class SparseVector(BaseModel):
     """A sparse vector such as a BM25 term-weight vector: parallel index and value lists."""
@@ -26,12 +30,15 @@ class SparseVector(BaseModel):
 
 
 class VectorRecord(BaseModel):
-    """One stored item, keyed by an ID that already exists elsewhere (e.g. articles.url_hash)."""
+    """One stored item, keyed by an ID that already exists elsewhere (e.g. articles.url_hash).
+
+    `text` is the headline only (COMPLIANCE.md RET-4). Metadata holds non-personal values such as
+    publisher, topic and date, never names or quotes from articles (ING-6)."""
 
     key: str = Field(min_length=1)
     dense: list[float] = Field(min_length=1)
     sparse: SparseVector | None = None
-    text: str = ""
+    text: str = Field(default="", max_length=MAX_STORED_TEXT_CHARS)
     metadata: dict[str, MetadataValue] = Field(default_factory=dict)
 
 

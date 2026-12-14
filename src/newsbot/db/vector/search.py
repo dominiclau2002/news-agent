@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from pydantic import BaseModel, Field
 
 from newsbot.db.vector.base import (
+    MAX_STORED_TEXT_CHARS,
     DenseEmbedder,
     MetadataValue,
     Reranker,
@@ -19,8 +20,15 @@ from newsbot.db.vector.base import (
 
 
 class Document(BaseModel):
+    """An item to index.
+
+    `text` (for example headline plus capped excerpt) is embedded in memory and never stored.
+    `headline` is the only text the store keeps, and the reranker scores it (COMPLIANCE.md ING-3,
+    RET-4)."""
+
     key: str = Field(min_length=1)
     text: str
+    headline: str = Field(max_length=MAX_STORED_TEXT_CHARS)
     metadata: dict[str, MetadataValue] = Field(default_factory=dict)
 
 
@@ -40,7 +48,7 @@ class HybridSearcher:
         self.candidates = candidates
 
     def index(self, documents: Sequence[Document]) -> None:
-        """Embed and store documents, overwriting any with the same key."""
+        """Embed `text`, store the vectors with `headline`, overwrite any with the same key."""
         if not documents:
             return
         texts = [doc.text for doc in documents]
@@ -50,7 +58,9 @@ class HybridSearcher:
         )
         self.store.upsert(
             [
-                VectorRecord(key=doc.key, dense=d, sparse=s, text=doc.text, metadata=doc.metadata)
+                VectorRecord(
+                    key=doc.key, dense=d, sparse=s, text=doc.headline, metadata=doc.metadata
+                )
                 for doc, d, s in zip(documents, dense_vectors, sparse_vectors, strict=True)
             ]
         )

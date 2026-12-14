@@ -21,6 +21,10 @@
 
 ## Access control
 
+- Store the minimum user data (USR-1). No usernames, real names, NRIC
+  numbers or birthdates. If passwords are ever added: Argon2id (or bcrypt),
+  HTTPS only, and never an NRIC, real name or birthdate as a login ID or
+  default password (USR-3).
 - Roles: `admin` and `user`. Status: `pending`, `active`, `blocked`.
 - Only `active` users receive digests or change preferences. Only admins
   approve users and sources, and only admins see `/pending`.
@@ -47,10 +51,30 @@
 - Every outbound request has a timeout. Feed responses are size-capped
   before parsing.
 
+## Compliance
+
+`COMPLIANCE.md` is binding. The rules below are the security side of it.
+
+## Scraping and access boundaries
+
+- The fetcher requests approved feed URLs only. Never an article page,
+  publisher homepage or Google News article link (SRC-2, GN-2).
+- Never get around a refusal, `robots.txt`, login, paywall or challenge.
+  No User-Agent changes, proxies, IP rotation or cookie replay (SRC-3,
+  Computer Misuse Act).
+- Postgres and the vector store are private, behind the service and job
+  only (RET-3).
+
 ## LLM data boundary
 
-- Only article titles, excerpts and URLs from approved sources are sent to
-  the LLM provider. Never user IDs, usernames, chat IDs or preferences.
+- Only article titles, capped excerpts and URLs from approved sources, and
+  topic names, are sent to the LLM provider. Never user IDs, usernames,
+  chat IDs or preferences.
+- A provider is used only if it does not train on API data (PRV-1), and
+  provider-side prompt logging and stored completions stay off (PRV-2).
+  Short provider retention for abuse checks is accepted (PRV-2a).
+- No other third party receives data without owner approval and an
+  update to this file (PRV-3).
 - Article text is untrusted. It goes in tagged blocks marked as data, and
   output is validated before use.
 
