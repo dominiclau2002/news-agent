@@ -2,6 +2,7 @@
 import `newsbot.db.vector.qdrant` or `newsbot.db.vector.fastembed_models` for those."""
 
 from newsbot.db.vector.base import (
+    MAX_STORED_TEXT_CHARS,
     DenseEmbedder,
     MetadataValue,
     Reranker,
@@ -14,6 +15,7 @@ from newsbot.db.vector.base import (
 from newsbot.db.vector.search import Document, HybridSearcher
 
 __all__ = [
+    "MAX_STORED_TEXT_CHARS",
     "DenseEmbedder",
     "Document",
     "HybridSearcher",

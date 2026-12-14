@@ -226,8 +226,18 @@ store = open_qdrant_store(".qdrant", "articles", dense.dimensions)
 searcher = HybridSearcher(store, dense, FastEmbedBM25(), FastEmbedReranker())
 searcher.index(
     [
-        Document(key="1", text="Chipmaker unveils new AI accelerator", metadata={"topic": "ai"}),
-        Document(key="2", text="Central bank holds interest rates", metadata={"topic": "economy"}),
+        Document(
+            key="1",
+            text="Chipmaker unveils new AI accelerator. The chip targets data centres.",
+            headline="Chipmaker unveils new AI accelerator",
+            metadata={"topic": "ai"},
+        ),
+        Document(
+            key="2",
+            text="Central bank holds interest rates. Inflation eased last quarter.",
+            headline="Central bank holds interest rates",
+            metadata={"topic": "economy"},
+        ),
     ]
 )
 for match in searcher.search("semiconductors for machine learning", limit=5):
@@ -235,6 +245,12 @@ for match in searcher.search("semiconductors for machine learning", limit=5):
 ```
 
 Embedded mode locks the folder to one process at a time.
+
+`text` is embedded in memory only. The store keeps `headline`, capped at `MAX_STORED_TEXT_CHARS`, so excerpts never reach disk (`COMPLIANCE.md` ING-3, RET-4).
+
+## Compliance
+
+The service is private, invite-only, free and non-commercial, and follows Singapore law. [`COMPLIANCE.md`](COMPLIANCE.md) is binding: feeds only (no scraping), terms recorded before a feed is approved, excerpts in memory only, 2 to 4 sentence summaries with publisher name and link, a content gate that fails closed, and 30-day retention. It is not legal advice.
 
 ## Security scanning
 

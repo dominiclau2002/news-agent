@@ -12,6 +12,7 @@ import pytest
 from qdrant_client import QdrantClient
 
 from newsbot.db.vector import (
+    MAX_STORED_TEXT_CHARS,
     Document,
     HybridSearcher,
     SparseVector,
@@ -185,10 +186,21 @@ def test_sparse_vector_requires_matching_lengths():
 # --- HybridSearcher -------------------------------------------------------------------
 
 
+# Synthetic articles (COMPLIANCE.md RET-5). `text` stands in for headline plus excerpt.
 DOCS = [
-    Document(key="long", text="chip chip ai " + "ai " * 10, metadata={"topic_id": 1}),
-    Document(key="short", text="chip", metadata={"topic_id": 1}),
-    Document(key="other", text="football vote", metadata={"topic_id": 2}),
+    Document(
+        key="long",
+        text="chip chip ai " + "ai " * 10,
+        headline="Invented chipmaker shows a long list of AI parts",
+        metadata={"topic_id": 1},
+    ),
+    Document(key="short", text="chip", headline="Chip", metadata={"topic_id": 1}),
+    Document(
+        key="other",
+        text="football vote",
+        headline="Invented club holds a fan vote",
+        metadata={"topic_id": 2},
+    ),
 ]
 
 
@@ -216,6 +228,24 @@ def test_searcher_without_sparse_embedder_uses_dense_only(store):
     searcher.index(DOCS)
     assert store.get(["short"])[0].sparse is None
     assert searcher.search("vote", limit=1)[0].key == "other"
+
+
+def test_searcher_stores_headline_not_embedded_text(store):
+    """COMPLIANCE.md ING-3, RET-4: the embedded text (with the excerpt) is never stored."""
+    searcher = HybridSearcher(store, FakeDense(), FakeSparse())
+    searcher.index(DOCS)
+    stored = {r.key: r.text for r in store.get([d.key for d in DOCS])}
+    assert stored == {d.key: d.headline for d in DOCS}
+    assert all(m.text != DOCS[0].text for m in searcher.search("chip ai"))
+
+
+def test_stored_text_is_capped_to_headline_length():
+    """COMPLIANCE.md RET-4: an excerpt-sized text cannot reach the store."""
+    too_long = "x" * (MAX_STORED_TEXT_CHARS + 1)
+    with pytest.raises(ValueError):
+        VectorRecord(key="a", dense=[1.0], text=too_long)
+    with pytest.raises(ValueError):
+        Document(key="a", text="chip", headline=too_long)
 
 
 def test_searcher_with_reranker_on_empty_store_returns_nothing(store):
